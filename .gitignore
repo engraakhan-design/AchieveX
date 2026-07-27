@@ -9,3 +9,7 @@ coverage
 prisma/dev.db
 
 .env.production
+.turbo/
+*.tsbuildinfo
+*.rar
+apps/web/.next/
