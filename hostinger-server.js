@@ -17,7 +17,11 @@ function required(name) {
 }
 
 function migrate() {
-  if (process.env.SKIP_DATABASE_MIGRATIONS === 'true') return;
+  if (process.env.SKIP_DATABASE_MIGRATIONS === 'true') {
+    console.log('[AchieveX] Database migrations skipped.');
+    return;
+  }
+
   console.log('[AchieveX] Applying Prisma migrations...');
   execFileSync(
     process.platform === 'win32' ? 'npx.cmd' : 'npx',
@@ -26,9 +30,19 @@ function migrate() {
   );
 }
 
+function isBackendRequest(pathname) {
+  return (
+    pathname === '/docs' ||
+    pathname.startsWith('/docs/') ||
+    pathname === '/api/v1' ||
+    pathname.startsWith('/api/v1/')
+  );
+}
+
 async function start() {
   required('DATABASE_URL');
   required('JWT_SECRET');
+
   process.env.NODE_ENV = process.env.NODE_ENV || 'production';
 
   migrate();
@@ -36,11 +50,42 @@ async function start() {
   const port = Number(process.env.PORT || 3000);
   const hostname = process.env.HOST || '0.0.0.0';
   const dev = process.env.NODE_ENV !== 'production';
-  const web = next({ dev, dir: './apps/web', hostname, port });
+
+  console.log(`[AchieveX] Preparing Next.js from ${process.cwd()}/apps/web ...`);
+
+  const web = next({
+    dev,
+    dir: './apps/web',
+    hostname,
+    port,
+  });
+
   await web.prepare();
+  const nextHandler = web.getRequestHandler();
 
   const expressApp = express();
+
+  /*
+   * IMPORTANT:
+   * Register the frontend router before Nest initializes.
+   *
+   * Nest installs its own final 404 handler during api.init(). If the Next.js
+   * fallback is registered after api.init(), requests such as "/" and "/login"
+   * are answered by Nest before they can reach Next.js.
+   *
+   * Backend paths continue through to Nest. Every other path is handled by
+   * Next.js.
+   */
+  expressApp.use((req, res, nextMiddleware) => {
+    if (isBackendRequest(req.path)) {
+      return nextMiddleware();
+    }
+
+    return nextHandler(req, res);
+  });
+
   const { AppModule } = require('./apps/api/dist/app.module.js');
+
   const api = await NestFactory.create(
     AppModule,
     new ExpressAdapter(expressApp),
@@ -54,29 +99,37 @@ async function start() {
       .map((origin) => origin.trim()),
     credentials: true,
   });
+
   api.setGlobalPrefix('api/v1');
   api.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }),
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+    }),
   );
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('AchieveX API')
     .setDescription('API for the AchieveX enterprise execution platform')
-    .setVersion('1.0.0')
+    .setVersion('2.0.2')
     .addBearerAuth()
     .build();
-  SwaggerModule.setup('docs', api, SwaggerModule.createDocument(api, swaggerConfig));
+
+  SwaggerModule.setup(
+    'docs',
+    api,
+    SwaggerModule.createDocument(api, swaggerConfig),
+  );
 
   await api.init();
-
-  const nextHandler = web.getRequestHandler();
-  expressApp.use((req, res) => nextHandler(req, res));
 
   const server = http.createServer(expressApp);
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;
 
   server.listen(port, hostname, () => {
+    console.log(`[AchieveX] v2.0.2 started successfully.`);
     console.log(`[AchieveX] Web: http://${hostname}:${port}`);
     console.log(`[AchieveX] API: http://${hostname}:${port}/api/v1`);
     console.log(`[AchieveX] Health: http://${hostname}:${port}/api/v1/health`);
@@ -85,10 +138,12 @@ async function start() {
 
   const shutdown = async (signal) => {
     console.log(`[AchieveX] ${signal} received; shutting down...`);
+
     server.close(async () => {
       await api.close();
       process.exit(0);
     });
+
     setTimeout(() => process.exit(1), 15_000).unref();
   };
 
