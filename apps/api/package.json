@@ -1,6 +1,6 @@
 {
   "name": "@achievex/api",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "scripts": {
     "dev": "nest start --watch",
@@ -28,7 +28,9 @@
     "passport-jwt": "latest",
     "@nestjs/websockets": "^11.1.27",
     "@nestjs/platform-socket.io": "^11.1.27",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "@prisma/adapter-pg": "6.16.3",
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.0",
@@ -42,6 +44,7 @@
     "ts-jest": "latest",
     "ts-node": "latest",
     "typescript": "5.9.3",
-    "@types/passport-jwt": "latest"
+    "@types/passport-jwt": "latest",
+    "@types/pg": "^8.15.5"
   }
 }
