@@ -1,19 +1,13 @@
 const configuredApiUrl =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 /**
- * Canonical API base URL.
- *
- * Accepts either:
- *   https://achievex.me
- * or:
- *   https://achievex.me/api/v1
- *
- * and always exports a base ending in /api/v1.
+ * Root server URL only, without /api/v1.
+ * This keeps older direct calls like `${API_URL}/api/v1/...` working.
  */
 export const API_URL = configuredApiUrl
   .replace(/\/+$/, '')
-  .replace(/\/api\/v1$/, '') + '/api/v1';
+  .replace(/\/api\/v1$/, '');
 
 export async function api<T>(
   path: string,
@@ -21,12 +15,17 @@ export async function api<T>(
 ): Promise<T> {
   const token =
     typeof window !== 'undefined'
-      ? localStorage.getItem('achievex_access_token')
+      ? localStorage.getItem('achievex_access_token') ??
+        localStorage.getItem('accessToken') ??
+        localStorage.getItem('token')
       : null;
 
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  // Accept /analytics/..., api/v1/analytics/..., or /api/v1/analytics/...
+  const cleanPath = path
+    .replace(/^\/+/, '')
+    .replace(/^api\/v1\//, '');
 
-  const response = await fetch(`${API_URL}${normalizedPath}`, {
+  const response = await fetch(`${API_URL}/api/v1/${cleanPath}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -40,9 +39,11 @@ export async function api<T>(
   if (
     response.status === 401 &&
     typeof window !== 'undefined' &&
-    !normalizedPath.startsWith('/auth/')
+    !cleanPath.startsWith('auth/')
   ) {
     localStorage.removeItem('achievex_access_token');
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('token');
   }
 
   if (!response.ok) {
