@@ -23,10 +23,44 @@ export class AuthService {
   constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService, private readonly config: ConfigService, private readonly audit: AuditService) {}
   private hashToken(token: string) { return createHash('sha256').update(token).digest('hex'); }
   private async seedOrganizationRoles(organizationId: string) {
-    const permissionRows = await Promise.all(PERMISSIONS.map((key) => this.prisma.permission.upsert({ where: { key }, update: {}, create: { key, description: key.replace('.', ' ') } })));
+    // Avoid launching hundreds of concurrent upserts through the Supabase pooler.
+    // A single createMany followed by one findMany dramatically reduces connection
+    // pressure and prevents Prisma P2028 transaction-start timeouts.
+    await this.prisma.permission.createMany({
+      data: PERMISSIONS.map((key) => ({
+        key,
+        description: key.replace(/\./g, ' '),
+      })),
+      skipDuplicates: true,
+    });
+
+    const permissionRows = await this.prisma.permission.findMany({
+      where: { key: { in: PERMISSIONS } },
+      select: { id: true, key: true },
+    });
+
+    const permissionIdByKey = new Map(
+      permissionRows.map((permission) => [permission.key, permission.id]),
+    );
+
     for (const [name, keys] of Object.entries(ROLE_PERMISSIONS)) {
-      const role = await this.prisma.role.upsert({ where: { organizationId_name: { organizationId, name } }, update: {}, create: { organizationId, name, isSystem: true } });
-      await this.prisma.rolePermission.createMany({ data: permissionRows.filter((p) => keys.includes(p.key)).map((p) => ({ roleId: role.id, permissionId: p.id })), skipDuplicates: true });
+      const role = await this.prisma.role.upsert({
+        where: { organizationId_name: { organizationId, name } },
+        update: { isSystem: true },
+        create: { organizationId, name, isSystem: true },
+      });
+
+      const rolePermissions = keys.flatMap((key) => {
+        const permissionId = permissionIdByKey.get(key);
+        return permissionId ? [{ roleId: role.id, permissionId }] : [];
+      });
+
+      if (rolePermissions.length > 0) {
+        await this.prisma.rolePermission.createMany({
+          data: rolePermissions,
+          skipDuplicates: true,
+        });
+      }
     }
   }
   private async userClaims(userId: string) {
