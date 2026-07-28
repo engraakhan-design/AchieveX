@@ -13,3 +13,4 @@ prisma/dev.db
 *.tsbuildinfo
 *.rar
 apps/web/.next/
+prisma/migrations-broken-archive/
