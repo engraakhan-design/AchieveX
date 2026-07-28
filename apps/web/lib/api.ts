@@ -2,12 +2,16 @@ const configuredApiUrl =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 /**
- * Root server URL only, without /api/v1.
- * This keeps older direct calls like `${API_URL}/api/v1/...` working.
+ * Canonical server root without any trailing /api/v1 segments.
+ * Handles values such as:
+ *   https://achievex.me
+ *   https://achievex.me/api/v1
+ *   https://achievex.me/api/v1/api/v1
  */
 export const API_URL = configuredApiUrl
+  .trim()
   .replace(/\/+$/, '')
-  .replace(/\/api\/v1$/, '');
+  .replace(/(?:\/api\/v1)+$/i, '');
 
 export async function api<T>(
   path: string,
@@ -20,10 +24,10 @@ export async function api<T>(
         localStorage.getItem('token')
       : null;
 
-  // Accept /analytics/..., api/v1/analytics/..., or /api/v1/analytics/...
   const cleanPath = path
+    .trim()
     .replace(/^\/+/, '')
-    .replace(/^api\/v1\//, '');
+    .replace(/^(?:api\/v1\/)+/i, '');
 
   const response = await fetch(`${API_URL}/api/v1/${cleanPath}`, {
     ...options,
