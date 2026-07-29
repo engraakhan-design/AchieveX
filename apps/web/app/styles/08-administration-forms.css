@@ -1,0 +1,3 @@
+/* AchieveX — Enterprise administration tabs and shared forms */
+
+.enterpriseTabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.enterpriseTabs button{text-transform:capitalize}.enterpriseTabs .active{background:#6d5dfc;color:#fff}.enterpriseForm{display:grid;gap:16px;max-width:850px}.enterpriseForm label{display:grid;gap:7px;font-size:13px;font-weight:700}.enterpriseForm input,.enterpriseForm select{padding:11px 12px;border:1px solid #d9dfe9;border-radius:9px;font:inherit;background:#fff}.enterpriseForm input[type=color]{height:46px;padding:5px}.integrationRow button{padding:8px 10px}.tableRow .secondary{margin-left:8px;padding:6px 8px;font-size:11px}

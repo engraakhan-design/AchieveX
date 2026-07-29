@@ -1,0 +1,9 @@
+/* AchieveX — AI Copilot and AI-assisted project views */
+
+.aiGrid{display:grid;grid-template-columns:1fr 1.25fr;gap:20px}.enterpriseForm textarea{padding:11px 12px;border:1px solid #d9dfe9;border-radius:9px;font:inherit;background:#fff;min-height:130px;resize:vertical}.aiResult{min-height:520px}.aiResult pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111827;color:#dbeafe;border-radius:12px;padding:18px;line-height:1.55;max-height:620px;overflow:auto}.aiNotice{background:#f5f3ff;border:1px solid #ded8ff;color:#5146a3;border-radius:10px;padding:15px;line-height:1.5}@media(max-width:1000px){.aiGrid{grid-template-columns:1fr}}
+.aiProjectActions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin:1rem 0; }
+.aiProjectActions textarea,.aiProjectActions select { width:100%; margin:.75rem 0; }
+.aiResult { display:grid; gap:1rem; }
+.aiResult article { border-top:1px solid var(--border,#e2e8f0); padding-top:1rem; }
+.aiResult pre { white-space:pre-wrap; word-break:break-word; margin:0; font:inherit; }
+@media (max-width: 980px) { .aiProjectActions { grid-template-columns:1fr; } }

@@ -1,0 +1,3 @@
+/* AchieveX — Integration management and credentials */
+
+.integrationGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.integrationRow{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:15px 0;border-top:1px solid #edf0f5}.integrationRow small{display:block;color:#7b8799;margin-top:5px;line-height:1.5}.secretBox{background:#fff8df;border:1px solid #efd88a;padding:15px;border-radius:10px;display:grid;gap:8px}.secretBox code{overflow-wrap:anywhere}.status.paused,.status.disabled,.status.revoked{background:#fff0f0;color:#b42318}@media(max-width:900px){.integrationGrid{grid-template-columns:1fr}}
