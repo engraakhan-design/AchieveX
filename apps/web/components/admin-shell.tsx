@@ -99,7 +99,12 @@ export function AdminShell({ title, subtitle, action, children }: {
   const [accountOpen, setAccountOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
+  const createRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const activeGroup = useMemo(() => navigation.find((group) =>
     group.items.some((item) => isActivePath(pathname, item.href)))?.id ?? 'dashboard', [pathname]);
@@ -129,11 +134,38 @@ export function AdminShell({ title, subtitle, action, children }: {
 
   useEffect(() => {
     const closeMenu = (event: MouseEvent) => {
-      if (accountRef.current && !accountRef.current.contains(event.target as Node)) setAccountOpen(false);
+      const target = event.target as Node;
+      if (accountRef.current && !accountRef.current.contains(target)) setAccountOpen(false);
+      if (createRef.current && !createRef.current.contains(target)) setCreateOpen(false);
     };
+
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+      if (event.key === 'Escape') {
+        setSearchOpen(false);
+        setCreateOpen(false);
+        setAccountOpen(false);
+      }
+    };
+
     document.addEventListener('mousedown', closeMenu);
-    return () => document.removeEventListener('mousedown', closeMenu);
+    document.addEventListener('keydown', handleShortcut);
+    return () => {
+      document.removeEventListener('mousedown', closeMenu);
+      document.removeEventListener('keydown', handleShortcut);
+    };
   }, []);
+
+  useEffect(() => {
+    if (searchOpen) {
+      window.setTimeout(() => searchInputRef.current?.focus(), 30);
+    } else {
+      setSearchQuery('');
+    }
+  }, [searchOpen]);
 
   const toggleGroup = (id: string) => setOpenGroups((current) =>
     current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
@@ -157,9 +189,70 @@ export function AdminShell({ title, subtitle, action, children }: {
   const role = user?.roles?.[0] ?? 'Organization Admin';
   const workspace = user?.organization?.name ?? 'AchieveX Workspace';
 
+  const searchableItems = useMemo(
+    () => navigation.flatMap((group) =>
+      group.items.map((item) => ({ ...item, group: group.label, icon: group.icon })),
+    ),
+    [],
+  );
+
+  const searchResults = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return searchableItems.slice(0, 8);
+    return searchableItems
+      .filter((item) =>
+        `${item.label} ${item.group}`.toLowerCase().includes(query),
+      )
+      .slice(0, 10);
+  }, [searchQuery, searchableItems]);
+
   return (
     <main className={`appShell ${collapsed ? 'isCollapsed' : ''}`}>
       {mobileOpen && <button className="mobileOverlay" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
+
+      {searchOpen && (
+        <div className="commandOverlay" role="presentation" onMouseDown={() => setSearchOpen(false)}>
+          <section className="commandPalette" role="dialog" aria-modal="true" aria-label="Search AchieveX" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="commandSearch">
+              <span aria-hidden="true">⌕</span>
+              <input
+                ref={searchInputRef}
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search OKRs, projects, people, analytics and settings..."
+              />
+              <kbd>Esc</kbd>
+            </div>
+
+            <div className="commandResults">
+              <p className="commandLabel">{searchQuery ? 'Search results' : 'Quick navigation'}</p>
+              {searchResults.length === 0 && (
+                <div className="commandEmpty">No matching pages found.</div>
+              )}
+              {searchResults.map((item) => (
+                <Link
+                  href={item.href}
+                  key={`${item.group}-${item.href}`}
+                  className="commandResult"
+                  onClick={() => setSearchOpen(false)}
+                >
+                  <span className="commandResultIcon">{item.icon}</span>
+                  <span>
+                    <strong>{item.label}</strong>
+                    <small>{item.group}</small>
+                  </span>
+                  <span className="commandArrow">↗</span>
+                </Link>
+              ))}
+            </div>
+
+            <footer className="commandFooter">
+              <span><kbd>Ctrl</kbd><kbd>K</kbd> open search</span>
+              <span><kbd>Esc</kbd> close</span>
+            </footer>
+          </section>
+        </div>
+      )}
 
       <aside className={`enterpriseSidebar ${mobileOpen ? 'isOpen' : ''}`}>
         <div className="sidebarBrandRow">
@@ -200,12 +293,56 @@ export function AdminShell({ title, subtitle, action, children }: {
       </aside>
 
       <section className="appWorkspace">
-        <header className="enterpriseHeader">
+        <header className="enterpriseHeader phase132Header">
           <div className="headerLeft">
-            <button type="button" className="mobileMenuButton" onClick={() => setMobileOpen(true)}>☰</button>
-            <div className="pageHeading"><p className="eyebrow">Administration</p><h1>{title}</h1><p>{subtitle}</p></div>
+            <button type="button" className="mobileMenuButton" onClick={() => setMobileOpen(true)} aria-label="Open navigation">☰</button>
+            <div className="pageHeading">
+              <p className="eyebrow">{activeGroup === 'dashboard' ? 'Overview' : navigation.find((group) => group.id === activeGroup)?.label ?? 'Workspace'}</p>
+              <h1>{title}</h1>
+              <p>{subtitle}</p>
+            </div>
           </div>
-          <div className="headerActions"><Link href="/ai" className="headerIconButton">✦</Link><Link href="/notifications" className="headerIconButton">♢</Link>{action}</div>
+
+          <div className="enterpriseToolbar">
+            <button type="button" className="globalSearchButton" onClick={() => setSearchOpen(true)}>
+              <span className="searchGlyph">⌕</span>
+              <span className="searchPlaceholder">Search AchieveX</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+
+            <div className="createMenuWrap" ref={createRef}>
+              <button type="button" className="createButton" onClick={() => setCreateOpen((open) => !open)} aria-expanded={createOpen}>
+                <span>＋</span>
+                <span>New</span>
+                <small>⌄</small>
+              </button>
+
+              {createOpen && (
+                <div className="createMenu">
+                  <p>Create new</p>
+                  <Link href="/okrs" onClick={() => setCreateOpen(false)}><span>◎</span><div><strong>Objective</strong><small>Create a strategic objective</small></div></Link>
+                  <Link href="/execution" onClick={() => setCreateOpen(false)}><span>▣</span><div><strong>Project</strong><small>Start a project or initiative</small></div></Link>
+                  <Link href="/people" onClick={() => setCreateOpen(false)}><span>◉</span><div><strong>Person</strong><small>Add a workforce profile</small></div></Link>
+                  <Link href="/documents" onClick={() => setCreateOpen(false)}><span>◇</span><div><strong>Document</strong><small>Create enterprise knowledge</small></div></Link>
+                </div>
+              )}
+            </div>
+
+            <Link href="/ai" className="toolbarIconButton aiToolbarButton" title="AchieveX AI Copilot" aria-label="Open AI Copilot">
+              <span>✦</span>
+            </Link>
+
+            <Link href="/notifications" className="toolbarIconButton notificationToolbarButton" title="Notifications" aria-label="Open notifications">
+              <span>♢</span>
+              <i>3</i>
+            </Link>
+
+            <Link href="/settings/enterprise" className="toolbarIconButton helpToolbarButton" title="Help and administration" aria-label="Help and administration">
+              <span>?</span>
+            </Link>
+
+            {action && <div className="pagePrimaryAction">{action}</div>}
+          </div>
         </header>
         <div className="pageContent">{children}</div>
       </section>
