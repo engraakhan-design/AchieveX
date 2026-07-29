@@ -28,6 +28,7 @@ export class CreateAIProviderDto {
   @IsIn(providerTypes) type!: string;
   @IsOptional() @IsString() endpoint?: string;
   @IsOptional() @IsString() credentialRef?: string;
+  @IsOptional() @IsIn(providerStatuses) status?: string;
   @IsOptional() @IsObject() configuration?: Record<string, unknown>;
 }
 
@@ -49,6 +50,7 @@ export class CreateAIModelDto {
   @IsOptional() @IsNumber() maxOutputTokens?: number;
   @IsOptional() @IsNumber() inputCostPerMillion?: number;
   @IsOptional() @IsNumber() outputCostPerMillion?: number;
+  @IsOptional() @IsIn(modelStatuses) status?: string;
 }
 
 export class UpdateAIModelDto {
